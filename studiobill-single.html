@@ -1,0 +1,1436 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>035 Records Billing</title>
+<meta name="description" content="Studio sessions, overtime, projects and beat sales. Works offline.">
+<meta name="theme-color" content="#3b2f8f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="035 Bill">
+<style>
+/* 035 Records billing. Mobile-first. Bottom tab bar on phones, two-column layouts from 900px. */
+:root {
+  --bg: #eef1f3;
+  --surface: #ffffff;
+  --fg: #16222a;
+  --muted: #5c6b75;
+  --line: #d3dade;
+  --accent: #3b2f8f;
+  --accent-fg: #ffffff;
+  --paper: #fdfdfb;
+  --paper-fg: #1a1f22;
+  --paper-line: #d9dcd9;
+  --warn: #9a5b00;
+  --good: #1f7a45;
+  --bad: #b3261e;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #11181d; --surface: #182126; --fg: #e4eaed; --muted: #9aa9b2; --line: #2b3840;
+    --accent: #a99cff; --accent-fg: #17123d; --paper: #1d272c; --paper-fg: #e8eceb; --paper-line: #33434b;
+    --warn: #e3a64b; --good: #5ec28a; --bad: #f08a82;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  background: var(--bg); color: var(--fg); font: 16px/1.5 var(--font-body);
+  padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) calc(76px + env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  -webkit-text-size-adjust: 100%;
+}
+main, .appbar { max-width: 1100px; margin: 0 auto; }
+.appbar { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 18px 0 14px; }
+.appbar h1 { margin: 0; font-size: 1.5rem; letter-spacing: -0.02em; font-weight: 800; }
+.appbar-sub { color: var(--muted); font-size: 0.85rem; }
+
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+@media (min-width: 900px) { .layout { grid-template-columns: minmax(0, 440px) minmax(0, 1fr); align-items: start; gap: 24px; } }
+.col { min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+.view > .card + .card { margin-top: 16px; }
+h2 { margin: 0 0 12px; font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.09em; color: var(--muted); font-weight: 700; }
+
+.total-card { background: var(--accent); color: var(--accent-fg); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 2px; }
+.total-label { font-size: 0.74rem; text-transform: uppercase; letter-spacing: 0.09em; opacity: 0.85; font-weight: 700; }
+.total-amount { font-size: 2.2rem; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.total-cap { font-size: 0.88rem; opacity: 0.9; }
+
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; min-width: 0; }
+.field:last-child { margin-bottom: 0; }
+.row2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.row4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+@media (max-width: 420px) { .row4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+label, .lbl { font-size: 0.84rem; font-weight: 500; color: var(--muted); }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+input[type="text"], input[type="number"], input[type="date"], input[type="month"], input[type="time"], input[type="search"], select, textarea {
+  width: 100%; min-width: 0; font: inherit; font-size: 16px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 44px;
+}
+textarea { resize: vertical; min-height: 88px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.check { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; font-size: 0.95rem; color: var(--fg); min-height: 32px; }
+.check input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; }
+.hint { font-size: 0.82rem; color: var(--muted); margin: 8px 0 0; }
+.hint.top { margin-top: 0; }
+
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.actions.tight { margin-top: 0; }
+.btn { font: inherit; font-weight: 600; font-size: 0.95rem; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; }
+.btn:hover { border-color: var(--accent); }
+.btn.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.btn.danger { color: var(--bad); }
+.btn.danger.armed { background: var(--bad); color: #fff; border-color: var(--bad); }
+.btn.small { min-height: 36px; padding: 0 12px; font-size: 0.85rem; }
+
+/* Invoice sheet */
+.sheet { background: var(--paper); color: var(--paper-fg); border: 1px solid var(--paper-line); border-radius: 6px; padding: 22px; min-width: 0; }
+.sheet-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 20px; padding-bottom: 14px; border-bottom: 2px solid var(--paper-fg); }
+.sheet-head h3 { margin: 0; font-size: 1.4rem; letter-spacing: 0.06em; }
+.biz { font-weight: 700; font-size: 1rem; overflow-wrap: anywhere; }
+.meta { font-family: var(--font-mono); font-size: 0.8rem; text-align: right; line-height: 1.7; }
+.billto { margin: 14px 0; font-size: 0.92rem; overflow-wrap: anywhere; }
+.billto .k { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); display: block; }
+.tbl-wrap { overflow-x: auto; }
+.sheet table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.sheet th { text-align: left; font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; padding: 8px 8px 8px 0; border-bottom: 1px solid var(--paper-line); }
+.sheet td { padding: 10px 8px 10px 0; border-bottom: 1px solid var(--paper-line); vertical-align: top; overflow-wrap: anywhere; }
+.sheet th.n, .sheet td.n { text-align: right; padding-right: 0; padding-left: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+.sheet td .d { display: block; color: var(--muted); font-size: 0.8rem; margin-top: 2px; }
+.totals { margin: 12px 0 0 auto; width: min(100%, 290px); font-variant-numeric: tabular-nums; }
+.totals div { display: flex; justify-content: space-between; gap: 16px; padding: 4px 0; font-family: var(--font-mono); font-size: 0.88rem; }
+.totals .grand { border-top: 2px solid var(--paper-fg); margin-top: 6px; padding-top: 10px; font-size: 1.15rem; font-weight: 700; font-family: var(--font-body); }
+.notes { margin-top: 18px; font-size: 0.85rem; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notes:empty { display: none; }
+
+/* History */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { font: inherit; font-weight: 600; font-size: 0.92rem; min-height: 42px; border: 0; background: var(--bg); color: var(--muted); cursor: pointer; }
+.seg button + button { border-left: 1px solid var(--line); }
+.seg button[aria-pressed="true"] { background: var(--accent); color: var(--accent-fg); }
+.period-pick { margin: 12px 0 14px; }
+.sum-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+@media (min-width: 700px) { .sum-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.sum { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; min-width: 0; }
+.sum .k { font-size: 0.74rem; color: var(--muted); }
+.sum .v { font-size: 1.15rem; font-weight: 700; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.sum .v.warn { color: var(--warn); }
+.list-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.list-head h2 { margin: 0; }
+.bd-row { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 5px 0; font-size: 0.9rem; }
+.bd-bar { height: 10px; background: var(--bg); border-radius: 5px; overflow: hidden; }
+.bd-bar i { display: block; height: 100%; background: var(--accent); border-radius: 5px; }
+.bd-amt { font-variant-numeric: tabular-nums; font-weight: 600; }
+.inv-row { display: block; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 0; cursor: pointer; min-height: 44px; }
+.inv-row:first-child { border-top: 0; }
+.inv-row .r1, .inv-row .r2 { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+.inv-row .r1 b { overflow-wrap: anywhere; }
+.inv-row .amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.inv-row .r2 { font-size: 0.84rem; color: var(--muted); margin-top: 2px; }
+.inv-row .r2 span:first-child { overflow-wrap: anywhere; min-width: 0; }
+.pill { font-size: 0.72rem; font-weight: 700; padding: 1px 9px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; }
+.pill.paid { color: var(--good); }
+.pill.unpaid { color: var(--warn); }
+.empty { color: var(--muted); text-align: center; padding: 18px 0 6px; margin: 0; }
+
+/* Detail overlay */
+.overlay { position: fixed; inset: 0; background: var(--bg); overflow-y: auto; z-index: 20; padding: env(safe-area-inset-top) max(16px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(16px, env(safe-area-inset-left)); }
+.overlay-inner { max-width: 640px; margin: 0 auto; padding: 18px 0 28px; }
+
+/* Tab bar */
+.tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: grid; grid-template-columns: repeat(3, 1fr); background: var(--surface); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+.tabs button { font: inherit; font-size: 0.75rem; font-weight: 600; background: none; border: 0; color: var(--muted); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 58px; cursor: pointer; }
+.tabs button[aria-current="page"] { color: var(--accent); }
+.tabs svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+.toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translate(-50%, 12px); background: var(--fg); color: var(--bg); padding: 10px 16px; border-radius: 8px; font-size: 0.9rem; max-width: calc(100% - 32px); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 30; text-align: center; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+@media (prefers-reduced-motion: reduce) { .toast { transition: none; } }
+
+
+
+/* Banking details block on the invoice sheet */
+.bank { margin-top: 20px; padding-top: 12px; border-top: 1px solid var(--paper-line); }
+.bank .k { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); font-weight: 600; }
+.bank dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 16px; margin: 8px 0 0; font-size: 0.88rem; }
+.bank dt { color: var(--muted); }
+.bank dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+
+/* Month headings in the History list */
+.grp { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 0 6px; font-size: 0.78rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; border-top: 1px solid var(--line); }
+.grp span:last-child { text-transform: none; letter-spacing: 0; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.grp:first-child { border-top: 0; padding-top: 0; }
+.grp + .inv-row { border-top: 0; }
+
+/* Company logo */
+.logo-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 4px; }
+.logo-box { width: 140px; height: 70px; border: 1px dashed var(--line); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 0.82rem; background: #fff; overflow: hidden; }
+.logo-box img { max-width: 100%; max-height: 100%; display: block; }
+.logo-btns { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-logo { margin-bottom: 14px; }
+.sheet-logo img { display: block; max-width: 180px; max-height: 64px; background: #fff; padding: 4px; border-radius: 4px; }
+
+/* Studio form: projects, sessions, beats, extra charges */
+.proj { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-bottom: 12px; min-width: 0; }
+.proj-head { display: flex; gap: 8px; align-items: center; margin-bottom: 4px; }
+.proj-head input { flex: 1; min-width: 0; font-weight: 600; }
+.sess { border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 10px; min-width: 0; }
+.sess-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; font-size: 0.9rem; }
+.fld { display: flex; flex-direction: column; gap: 4px; min-width: 0; margin-bottom: 10px; }
+.fld > span { font-size: 0.8rem; font-weight: 500; color: var(--muted); }
+.link { font: inherit; font-size: 0.85rem; font-weight: 600; background: none; border: 0; color: var(--accent); min-height: 36px; padding: 0 4px; cursor: pointer; }
+.link.danger { color: var(--bad); }
+details.more { margin-bottom: 8px; }
+details.more summary { cursor: pointer; font-size: 0.84rem; font-weight: 600; color: var(--accent); min-height: 32px; display: flex; align-items: center; }
+details.more[open] summary { margin-bottom: 10px; }
+.sess-calc { margin: 2px 0 0; font-size: 0.85rem; color: var(--muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.add-sess { margin-top: 10px; }
+.beat, .extra { border: 1px solid var(--line); border-radius: 10px; padding: 12px 12px 2px; margin-bottom: 12px; min-width: 0; }
+.row-end { display: flex; justify-content: flex-end; margin: -6px 0 4px; }
+.empty-note { margin: 0 0 12px; color: var(--muted); font-size: 0.9rem; }
+.card > .btn { width: 100%; }
+
+/* Project headings inside the invoice table */
+.sheet tr.head td { padding: 16px 0 6px; font-weight: 700; color: var(--accent); border-bottom: 1px solid var(--paper-line); }
+
+</style>
+</head>
+<body>
+
+<header class="appbar">
+  <h1>035 Records</h1>
+  <span class="appbar-sub" id="appbar-sub">Studio billing</span>
+</header>
+
+<main>
+
+  <!-- NEW INVOICE -->
+  <section id="v-new" class="view">
+    <div class="layout">
+      <div class="col">
+        <div class="total-card" aria-live="polite">
+          <span class="total-label">Total due</span>
+          <span class="total-amount" id="t-amount">R 0.00</span>
+          <span class="total-cap" id="t-cap">Add a studio project or a beat to start</span>
+        </div>
+
+        <div class="card">
+          <h2>Invoice</h2>
+          <div class="field">
+            <label for="j-biz">Your company name (printed on the invoice)</label>
+            <input type="text" id="j-biz" autocomplete="off" placeholder="Your studio or label name">
+          </div>
+          <div class="field">
+            <label for="j-client">Artist or client billed</label>
+            <input type="text" id="j-client" list="clients" autocomplete="off" placeholder="Artist or client name">
+            <datalist id="clients"></datalist>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="j-date">Invoice date</label>
+              <input type="date" id="j-date">
+            </div>
+            <div class="field">
+              <label for="j-no">Invoice number</label>
+              <input type="text" id="j-no" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Studio sessions</h2>
+          <div id="projects"></div>
+          <button type="button" class="btn" id="b-addproj">Add studio project</button>
+          <p class="hint">A project can have many sessions on different days. Time past the booked session length is charged as overtime. For a beat-only sale, skip this section.</p>
+        </div>
+
+        <div class="card">
+          <h2>Beats</h2>
+          <div id="beats"></div>
+          <button type="button" class="btn" id="b-addbeat">Add a beat</button>
+          <p class="hint">Choosing Lease or Exclusive fills in the price from your Rates tab. You can change the price for one beat.</p>
+        </div>
+
+        <div class="card">
+          <h2>Other charges or discounts</h2>
+          <div id="extras"></div>
+          <button type="button" class="btn" id="b-addextra">Add a charge or discount</button>
+          <p class="hint">Mixing, mastering, engineer fees and so on. Use a minus sign for a discount, for example -100.</p>
+        </div>
+      </div>
+
+      <div class="col">
+        <div id="preview"></div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="b-share">Save and share PDF</button>
+          <button type="button" class="btn" id="b-pdf">Save and download PDF</button>
+          <button type="button" class="btn" id="b-save">Save only</button>
+          <button type="button" class="btn" id="b-copy">Copy text</button>
+        </div>
+        <p class="hint">Sharing or downloading saves the invoice to History first. Share PDF opens your phone's share menu, so you can send the PDF on WhatsApp, email and other apps. The next invoice number is filled in for you.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="v-history" class="view" hidden>
+    <div class="card">
+      <div class="seg" role="group" aria-label="Period">
+        <button type="button" data-period="month" aria-pressed="true">Month</button>
+        <button type="button" data-period="year" aria-pressed="false">Year</button>
+        <button type="button" data-period="all" aria-pressed="false">All time</button>
+      </div>
+      <div class="period-pick">
+        <input type="month" id="h-month" aria-label="Month">
+        <select id="h-year" aria-label="Year" hidden></select>
+      </div>
+      <div class="sum-grid">
+        <div class="sum"><span class="k">Invoiced</span><span class="v" id="sum-total">R 0.00</span></div>
+        <div class="sum"><span class="k">Paid</span><span class="v" id="sum-paid">R 0.00</span></div>
+        <div class="sum"><span class="k">Outstanding</span><span class="v warn" id="sum-out">R 0.00</span></div>
+        <div class="sum"><span class="k">Invoices</span><span class="v" id="sum-count">0</span><span class="k" id="sum-hours"></span></div>
+      </div>
+    </div>
+
+    <div class="card" id="breakdown-card" hidden>
+      <h2 id="breakdown-title">By month</h2>
+      <div id="breakdown"></div>
+    </div>
+
+    <div class="card">
+      <div class="list-head">
+        <h2>Invoices</h2>
+        <button type="button" class="btn small" id="b-csv">Export CSV</button>
+      </div>
+      <div class="field">
+        <label for="h-search" class="sr">Search</label>
+        <input type="search" id="h-search" placeholder="Search artist, project or invoice number" autocomplete="off">
+      </div>
+      <div id="h-list"></div>
+      <p class="empty" id="h-empty" hidden>No invoices in this period yet. Save one from the Invoice tab.</p>
+    </div>
+  </section>
+
+  <!-- RATES -->
+  <section id="v-rates" class="view" hidden>
+    <div class="layout">
+      <div class="col">
+        <div class="card">
+          <h2>Your business</h2>
+          <div class="field">
+            <label for="r-biz">Business name</label>
+            <input type="text" id="r-biz" placeholder="Shown at the top of every invoice" autocomplete="off">
+          </div>
+          <div class="field">
+            <span class="lbl">Company logo</span>
+            <div class="logo-row">
+              <div class="logo-box" id="logo-box">No logo</div>
+              <div class="logo-btns">
+                <button type="button" class="btn small" id="b-logo">Choose logo</button>
+                <button type="button" class="btn small danger" id="b-logo-rm" hidden>Remove</button>
+              </div>
+            </div>
+            <input type="file" id="f-logo" accept="image/*" hidden>
+            <span class="hint">PNG or JPG. It is shrunk to fit and printed at the top of every invoice and PDF.</span>
+          </div>
+          <div class="field">
+            <label for="r-numbering">Invoice numbering</label>
+            <select id="r-numbering">
+              <option value="month">Restart every month (INV-2026-01-001)</option>
+              <option value="year">Restart every year (INV-2026-0001)</option>
+              <option value="all">One running number (INV-0001)</option>
+            </select>
+            <span class="hint" id="num-hint"></span>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="r-prefix">Invoice number prefix</label>
+              <input type="text" id="r-prefix" autocomplete="off" placeholder="INV-">
+            </div>
+            <div class="field" id="f-nextno">
+              <label for="r-nextno">Next running number</label>
+              <input type="number" id="r-nextno" min="1" step="1" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <label for="r-notes">Notes and terms (printed at the bottom)</label>
+            <textarea id="r-notes" placeholder="e.g. Payment due within 7 days. Thank you for your business."></textarea>
+          </div>
+          <label class="check"><input type="checkbox" id="r-vat"> Add VAT (15%), only if you are VAT registered</label>
+        </div>
+        <div class="card">
+          <h2>Banking details</h2>
+          <p class="hint top">Printed on every invoice and PDF in a separate "Banking details" block. Leave a box empty to leave it out.</p>
+          <div class="field">
+            <label for="b-holder">Account holder</label>
+            <input type="text" id="b-holder" autocomplete="off" placeholder="Name on the account">
+          </div>
+          <div class="field">
+            <label for="b-bank">Bank</label>
+            <input type="text" id="b-bank" autocomplete="off" placeholder="e.g. FNB, Standard Bank, Capitec">
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="b-acc">Account number</label>
+              <input type="text" id="b-acc" autocomplete="off" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="b-branch">Branch code</label>
+              <input type="text" id="b-branch" autocomplete="off" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <label for="b-type">Account type</label>
+            <select id="b-type">
+              <option value="">Not shown</option>
+              <option>Cheque / Current</option>
+              <option>Savings</option>
+              <option>Business</option>
+              <option>Transmission</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="b-other">Other payment option (optional)</label>
+            <input type="text" id="b-other" autocomplete="off" placeholder="e.g. eWallet or CashSend number">
+          </div>
+          <label class="check"><input type="checkbox" id="b-useref"> Show the invoice number as the payment reference</label>
+        </div>
+        <div class="card">
+          <h2>Studio rates</h2>
+          <div class="row2">
+            <div class="field"><label for="r-sessmin">Normal session length (minutes)</label><input type="number" id="r-sessmin" min="0" step="5" inputmode="numeric"></div>
+            <div class="field"><label for="r-sessprice">Session price (R)</label><input type="number" id="r-sessprice" min="0" step="1" inputmode="decimal"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="r-otrate">Overtime rate (R per hour)</label><input type="number" id="r-otrate" min="0" step="1" inputmode="decimal"></div>
+            <div class="field"><label for="r-otstep">Overtime rounded up to (minutes)</label><input type="number" id="r-otstep" min="1" step="1" inputmode="numeric"></div>
+          </div>
+          <p class="hint top">Overtime starts only after the booked session length is used up. For example, with a 180 minute session, an artist who stays 300 minutes is billed one session plus 120 minutes of overtime.</p>
+          <span class="lbl">Beat prices (R)</span>
+          <div class="row2">
+            <div class="field"><label for="r-lease">Lease</label><input type="number" id="r-lease" min="0" step="1" inputmode="decimal"></div>
+            <div class="field"><label for="r-excl">Exclusive</label><input type="number" id="r-excl" min="0" step="1" inputmode="decimal"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h2>Backup</h2>
+          <p class="hint top">Your invoices live only on this phone. Clearing browser data or changing phones erases them, so save a backup file now and then.</p>
+          <div class="actions tight">
+            <button type="button" class="btn" id="b-backup">Download backup</button>
+            <button type="button" class="btn" id="b-restore">Restore from backup</button>
+            <input type="file" id="f-restore" accept="application/json,.json" hidden>
+          </div>
+          <p class="hint" id="backup-note"></p>
+        </div>
+        <div class="card">
+          <h2>Install on your phone</h2>
+          <p class="hint top"><b>Android (Chrome):</b> menu (three dots), then "Install app" or "Add to Home screen".</p>
+          <p class="hint"><b>iPhone (Safari):</b> Share button, then "Add to Home Screen".</p>
+          <p class="hint">After installing it opens full-screen and works without a signal.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabs" aria-label="Main">
+  <button type="button" data-tab="new" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M12 11v6M9 14h6"/></svg>
+    <span>Invoice</span>
+  </button>
+  <button type="button" data-tab="history">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <span>History</span>
+  </button>
+  <button type="button" data-tab="rates">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    <span>Rates</span>
+  </button>
+</nav>
+
+<!-- Saved invoice detail -->
+<div class="overlay" id="detail" hidden role="dialog" aria-modal="true" aria-label="Invoice">
+  <div class="overlay-inner">
+    <div id="d-sheet"></div>
+    <p class="hint" id="d-meta"></p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="d-sharepdf">Share PDF</button>
+      <button type="button" class="btn" id="d-dlpdf">Download PDF</button>
+      <button type="button" class="btn" id="d-copy">Copy text</button>
+      <button type="button" class="btn" id="d-paid">Mark as paid</button>
+      <button type="button" class="btn danger" id="d-del">Delete</button>
+      <button type="button" class="btn" id="d-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script>
+/* 035 Records billing: pricing and summary logic. No DOM access, so it can be tested on its own. */
+(function (root) {
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var BEAT_TYPES = { lease: 'Lease licence', exclusive: 'Exclusive rights', custom: '' };
+
+  function r2(n) { return Math.round((n + Number.EPSILON) * 100) / 100; }
+
+  function money(n) {
+    var neg = n < 0;
+    var parts = Math.abs(r2(n)).toFixed(2).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+    return (neg ? '-' : '') + 'R ' + parts[0] + '.' + parts[1];
+  }
+
+  function dur(m) {
+    m = Math.round(m);
+    var h = Math.floor(m / 60), r = m % 60;
+    if (!h) return r + ' min';
+    return h + ' h' + (r ? ' ' + r + ' min' : '');
+  }
+
+  function mins(m) { return Math.round(m) + ' min'; }
+
+  function fmtD(iso) {
+    var p = String(iso || '').split('-');
+    if (p.length !== 3) return '';
+    return parseInt(p[2], 10) + ' ' + MON[parseInt(p[1], 10) - 1] + ' ' + p[0];
+  }
+
+  function parseT(t) {
+    var m = /^(\d{1,2}):(\d{2})/.exec(t || '');
+    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+  }
+
+  /* Minutes the artist used: start and end times (past midnight is fine), else the minutes typed in. */
+  function sessionMinutes(se) {
+    var a = parseT(se.start), b = parseT(se.end);
+    if (a != null && b != null) {
+      var d = (b - a + 1440) % 1440;
+      if (d > 0) return d;
+    }
+    var m = parseFloat(se.minutes);
+    return m > 0 ? Math.round(m) : 0;
+  }
+
+  /* form: {projects:[{name, sessions:[{date,start,end,minutes,booked,price}]}], beats:[{name,type,price}], extras:[{desc,amt}]}
+     s:    {sessionMin, sessionPrice, otRate, otStep, vat}   (session length and overtime step are in minutes) */
+  function compute(form, s) {
+    var lines = [], sessionInfo = [];
+    var sub = 0, studioMin = 0, otMin = 0, nSess = 0, nBeats = 0, nExtras = 0;
+    var otRate = +s.otRate || 0, step = Math.max(1, +s.otStep || 15);
+
+    (form.projects || []).forEach(function (p, pi) {
+      var sessions = p.sessions || [];
+      if (!sessions.length) return;
+      lines.push({ head: true, d: String(p.name || '').trim() || 'Project ' + (pi + 1) });
+      sessions.forEach(function (se, si) {
+        nSess++;
+        var used = sessionMinutes(se);
+        var booked = Math.round(parseFloat(se.booked)); if (!(booked > 0)) booked = Math.round(+s.sessionMin || 0);
+        var po = String(se.price == null ? '' : se.price).trim();
+        var price = r2(po !== '' && isFinite(+po) ? Math.max(0, +po) : (+s.sessionPrice || 0));
+        studioMin += used || booked; // no time entered counts as the booked session
+
+        var when = fmtD(se.date);
+        var times = se.start && se.end ? se.start + '-' + se.end : '';
+        var detail = used ? mins(used) + ' used, ' + mins(booked) + ' booked' : mins(booked) + ' booked session';
+        lines.push({ d: 'Session ' + (si + 1), sub: [[when, times].filter(Boolean).join(', '), detail].filter(Boolean).join('. '), amt: price });
+        sub = r2(sub + price);
+
+        var over = used > booked ? used - booked : 0, billedOver = 0, otAmt = 0;
+        if (over > 0) {
+          billedOver = Math.ceil(over / step) * step;
+          otAmt = r2(billedOver / 60 * otRate);
+          otMin += billedOver;
+          lines.push({ d: 'Overtime', sub: mins(billedOver) + ' billed (' + mins(over) + ' over the session) at ' + money(otRate) + '/hour', amt: otAmt });
+          sub = r2(sub + otAmt);
+        }
+        sessionInfo.push({
+          pi: pi, si: si, used: used, booked: booked, over: over, billedOver: billedOver, price: price, otAmt: otAmt,
+          text: (used ? mins(used) + ' used' : 'No time entered') + ' · ' + mins(booked) + ' booked' +
+                (billedOver ? ' · ' + mins(billedOver) + ' overtime' : '') + ' = ' + money(r2(price + otAmt))
+        });
+      });
+    });
+
+    var beats = (form.beats || []).filter(function (b) { return String(b.name || '').trim() || (+b.price > 0); });
+    if (beats.length) {
+      lines.push({ head: true, d: 'Beats' });
+      beats.forEach(function (b) {
+        var price = r2(Math.max(0, +b.price || 0));
+        lines.push({ d: String(b.name || '').trim() || 'Beat', sub: BEAT_TYPES[b.type] || '', amt: price });
+        sub = r2(sub + price); nBeats++;
+      });
+    }
+
+    var extras = (form.extras || []).filter(function (x) { return String(x.desc || '').trim() || (+x.amt || 0) !== 0; });
+    if (extras.length) {
+      lines.push({ head: true, d: 'Other charges' });
+      extras.forEach(function (x) {
+        var amt = r2(+x.amt || 0);
+        lines.push({ d: String(x.desc || '').trim() || 'Charge', sub: '', amt: amt });
+        sub = r2(sub + amt); nExtras++;
+      });
+    }
+
+    var vat = s.vat ? r2(sub * 0.15) : 0;
+    return { lines: lines, sessionInfo: sessionInfo, sub: sub, vat: vat, total: r2(sub + vat),
+             studioMin: studioMin, overtimeMin: otMin, sessions: nSess, beats: nBeats, extras: nExtras };
+  }
+
+  function summarize(list) {
+    var o = { count: list.length, total: 0, paid: 0, outstanding: 0, minutes: 0 };
+    list.forEach(function (i) {
+      o.total += i.total;
+      if (i.paid) o.paid += i.total; else o.outstanding += i.total;
+      o.minutes += i.billedMin || 0;
+    });
+    o.total = r2(o.total); o.paid = r2(o.paid); o.outstanding = r2(o.outstanding);
+    return o;
+  }
+
+  var api = { mins: mins, compute: compute, summarize: summarize, money: money, dur: dur, r2: r2, fmtD: fmtD, sessionMinutes: sessionMinutes, BEAT_TYPES: BEAT_TYPES };
+  root.FB = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* FixBill: builds a real PDF file (A4, standard Helvetica fonts) with no libraries, so it works offline. */
+(function (root) {
+  var HELV = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  var BOLD = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+
+  function w(str, bold, size) {
+    var t = bold ? BOLD : HELV, s = 0;
+    for (var i = 0; i < str.length; i++) { var c = str.charCodeAt(i); s += (c >= 32 && c <= 126) ? t[c - 32] : 556; }
+    return s * size / 1000;
+  }
+  function clean(s) {
+    s = String(s == null ? '' : s)
+      .replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-')
+      .replace(/…/g, '...').replace(/ /g, ' ').replace(/\t/g, ' ').replace(/\r\n?/g, '\n');
+    return s.replace(/[^\n\x20-\x7e\xa1-\xff]/g, '?');
+  }
+  function esc(s) { return s.replace(/[\\()]/g, '\\$&'); }
+  function n(v) { return (Math.round(v * 100) / 100).toString(); }
+
+  function wrap(text, bold, size, maxW) {
+    var out = [];
+    clean(text).split('\n').forEach(function (para) {
+      if (para === '') { out.push(''); return; }
+      var line = '';
+      para.split(' ').forEach(function (word) {
+        while (w(word, bold, size) > maxW && word.length > 1) { // break a very long word
+          var k = word.length - 1; while (k > 1 && w(word.slice(0, k), bold, size) > maxW) k--;
+          if (line) { out.push(line); line = ''; }
+          out.push(word.slice(0, k)); word = word.slice(k);
+        }
+        var test = line ? line + ' ' + word : word;
+        if (line && w(test, bold, size) > maxW) { out.push(line); line = word; } else line = test;
+      });
+      out.push(line);
+    });
+    return out;
+  }
+
+  /* d: {biz, no, dateText, client, lines:[{d, sub, amt}], totals:[[label, value]], grand:[label, value], notes, title} */
+  function build(d) {
+    var PW = 595.28, PH = 841.89, M = 48, CW = PW - 2 * M;
+    var ACC = [0.231, 0.184, 0.561], INK = [0.1, 0.12, 0.13], GREY = [0.4, 0.43, 0.45], LINE = [0.8, 0.82, 0.82];
+    var pages = [], cur = null, y = 0;
+
+    function newPage() { cur = []; pages.push(cur); y = M; }
+    function col(c, stroke) { return n(c[0]) + ' ' + n(c[1]) + ' ' + n(c[2]) + (stroke ? ' RG' : ' rg'); }
+    function text(str, x, base, size, bold, color, align) {
+      str = clean(str); if (!str) return;
+      var xx = align === 'right' ? x - w(str, bold, size) : x;
+      cur.push('BT ' + col(color) + ' /' + (bold ? 'F2' : 'F1') + ' ' + n(size) + ' Tf ' + n(xx) + ' ' + n(PH - base) + ' Td (' + esc(str) + ') Tj ET');
+    }
+    function rule(yy, width, color, x1, x2) {
+      cur.push(col(color, true) + ' ' + n(width) + ' w ' + n(x1 == null ? M : x1) + ' ' + n(PH - yy) + ' m ' + n(x2 == null ? PW - M : x2) + ' ' + n(PH - yy) + ' l S');
+    }
+    function need(h) { if (y + h > PH - M) newPage(); }
+
+    newPage();
+    // Logo (a JPEG, drawn at the top left, scaled to fit a 150 x 56 pt box)
+    if (d.logo && d.logo.bytes && d.logo.w > 0 && d.logo.h > 0) {
+      var sc = Math.min(150 / d.logo.w, 56 / d.logo.h), lw = d.logo.w * sc, lh = d.logo.h * sc;
+      cur.push('q ' + n(lw) + ' 0 0 ' + n(lh) + ' ' + n(M) + ' ' + n(PH - (y + lh)) + ' cm /Im1 Do Q');
+      y += lh + 16;
+    }
+    // Header
+    var NOW = 150; // width reserved for number/date on the right
+    text('INVOICE', M, y + 22, 24, true, ACC);
+    text(d.no, PW - M, y + 12, 12, true, INK, 'right');
+    text(d.dateText, PW - M, y + 28, 10, false, GREY, 'right');
+    y += 44;
+    wrap(d.biz || 'Your Business Name', true, 13, CW - NOW).forEach(function (l) { text(l, M, y + 10, 13, true, INK); y += 17; });
+    y += 8; rule(y, 1.6, INK); y += 22;
+
+    // Billed to
+    text('BILLED TO', M, y, 8, true, GREY); y += 16;
+    wrap(d.client || 'Client name', false, 12, CW).forEach(function (l) { text(l, M, y, 12, false, INK); y += 16; });
+    y += 14;
+
+    // Table
+    var AMTW = 100, DESCW = CW - AMTW - 14;
+    text('DESCRIPTION', M, y, 8, true, GREY); text('AMOUNT', PW - M, y, 8, true, GREY, 'right');
+    y += 7; rule(y, 0.8, LINE); y += 6;
+    d.lines.forEach(function (l) {
+      if (l.head) { // a heading for a project, the beats or other charges
+        var hl = wrap(l.d, true, 11, CW);
+        need(hl.length * 14 + 60); // keep the heading with its first line
+        y += 10;
+        hl.forEach(function (t) { text(t, M, y + 12, 11, true, ACC); y += 14; });
+        y += 4;
+        return;
+      }
+      var dl = wrap(l.d, false, 11, DESCW), sl = l.sub ? wrap(l.sub, false, 8.5, DESCW) : [];
+      var h = dl.length * 14 + sl.length * 11.5 + 14;
+      need(h + 20);
+      var top = y + 14;
+      text(l.amt, PW - M, top, 11, false, INK, 'right');
+      dl.forEach(function (t) { text(t, M, top, 11, false, INK); top += 14; });
+      sl.forEach(function (t) { text(t, M, top - 2, 8.5, false, GREY); top += 11.5; });
+      y += h; rule(y - 4, 0.6, LINE);
+    });
+
+    // Totals
+    y += 14; need(100);
+    var TX = PW - M - 230;
+    d.totals.forEach(function (t) { text(t[0], TX, y, 10, false, INK); text(t[1], PW - M, y, 10, false, INK, 'right'); y += 17; });
+    y += 2; rule(y, 1.4, INK, TX, PW - M); y += 20;
+    text(d.grand[0], TX, y, 14, true, INK); text(d.grand[1], PW - M, y, 14, true, INK, 'right'); y += 30;
+
+    // Banking details: label and value in two columns
+    if (d.bank && d.bank.length) {
+      need(60);
+      rule(y - 10, 0.6, LINE); y += 8;
+      text('BANKING DETAILS', M, y, 8, true, GREY); y += 18;
+      var VX = M + 125;
+      d.bank.forEach(function (r) {
+        var vl = wrap(r[1], true, 10.5, PW - M - VX);
+        need(vl.length * 15 + 4);
+        text(r[0], M, y, 9.5, false, GREY);
+        vl.forEach(function (t) { text(t, VX, y, 10.5, true, INK); y += 15; });
+      });
+      y += 16;
+    }
+
+    // Notes and terms
+    if (d.notes && String(d.notes).trim()) {
+      need(40);
+      text('NOTES', M, y, 8, true, GREY); y += 15;
+      wrap(String(d.notes).trim(), false, 10, CW).forEach(function (l) { need(16); text(l, M, y, 10, false, INK); y += 14; });
+    }
+
+    // Assemble the file. Every character is below 256, so string length equals byte length.
+    var objs = [];
+    objs[1] = '<< /Type /Catalog /Pages 2 0 R >>';
+    var kids = pages.map(function (_, i) { return (5 + 2 * i) + ' 0 R'; }).join(' ');
+    objs[2] = '<< /Type /Pages /Kids [' + kids + '] /Count ' + pages.length + ' >>';
+    objs[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+    objs[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    var hasLogo = !!(d.logo && d.logo.bytes && d.logo.w > 0 && d.logo.h > 0);
+    var imgId = 5 + 2 * pages.length + 1; // after the pages and the info object
+    var xobj = hasLogo ? ' /XObject << /Im1 ' + imgId + ' 0 R >>' : '';
+    pages.forEach(function (ops, i) {
+      var stream = ops.join('\n');
+      objs[5 + 2 * i] = '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + n(PW) + ' ' + n(PH) + '] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>' + xobj + ' >> /Contents ' + (6 + 2 * i) + ' 0 R >>';
+      objs[6 + 2 * i] = '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream';
+    });
+    var info = objs.length;
+    objs[info] = '<< /Title (' + esc(clean(d.title || 'Invoice')) + ') /Producer (FixBill) >>';
+    if (hasLogo) {
+      var bin = '';
+      for (var p = 0; p < d.logo.bytes.length; p += 8192) bin += String.fromCharCode.apply(null, d.logo.bytes.subarray(p, p + 8192));
+      objs[imgId] = '<< /Type /XObject /Subtype /Image /Width ' + d.logo.w + ' /Height ' + d.logo.h +
+        ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + bin.length + ' >>\nstream\n' + bin + '\nendstream';
+    }
+
+    var out = '%PDF-1.4\n', offs = [];
+    for (var k = 1; k < objs.length; k++) { offs[k] = out.length; out += k + ' 0 obj\n' + objs[k] + '\nendobj\n'; }
+    var xref = out.length;
+    out += 'xref\n0 ' + objs.length + '\n0000000000 65535 f \n';
+    for (k = 1; k < objs.length; k++) out += ('0000000000' + offs[k]).slice(-10) + ' 00000 n \n';
+    out += 'trailer\n<< /Size ' + objs.length + ' /Root 1 0 R /Info ' + info + ' 0 R >>\nstartxref\n' + xref + '\n%%EOF';
+
+    var bytes = new Uint8Array(out.length);
+    for (var i = 0; i < out.length; i++) bytes[i] = out.charCodeAt(i) & 255;
+    return bytes;
+  }
+
+  var api = { build: build, clean: clean };
+  root.FBPDF = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+/* 035 Records billing app. Data lives in localStorage on the phone. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'studiobill.v1';
+  var MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var MONTHS_FULL = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+
+  var DEFAULTS = {
+    biz: '035 Records', notes: '', vat: false, invPrefix: 'INV-', nextNo: 1, numbering: 'month', counters: {}, logo: null,
+    bank: { holder: '', bank: '', type: '', acc: '', branch: '', other: '', useRef: true },
+    sessionMin: 180, sessionPrice: 750, otRate: 300, otStep: 15, leasePrice: 300, exclusivePrice: 1500
+  };
+
+  var state = { settings: clone(DEFAULTS), invoices: [], lastBackup: null };
+  var period = 'month';
+  var openId = null;
+  var form = { projects: [], beats: [], extras: [] }; // what is being typed into the Invoice tab
+  var memStore = null; // fallback if localStorage is blocked
+
+  function clone(o) { return JSON.parse(JSON.stringify(o)); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function todayISO() { var t = new Date(); return t.getFullYear() + '-' + pad(t.getMonth() + 1) + '-' + pad(t.getDate()); }
+  function fmtDate(v) {
+    if (!v) return '';
+    var p = v.split('-'); if (p.length !== 3) return v;
+    return parseInt(p[2], 10) + ' ' + MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0];
+  }
+
+  /* ---------- storage ---------- */
+  function load() {
+    try {
+      var raw = localStorage.getItem(KEY);
+      if (raw) merge(JSON.parse(raw));
+    } catch (e) { if (memStore) merge(memStore); }
+  }
+  function merge(d) {
+    if (!d || typeof d !== 'object') return;
+    if (d.settings) {
+      var s = d.settings;
+      Object.keys(DEFAULTS).forEach(function (k) {
+        if (k === 'bank') {
+          if (s.bank && typeof s.bank === 'object') Object.keys(DEFAULTS.bank).forEach(function (f) { if (s.bank[f] !== undefined) state.settings.bank[f] = s.bank[f]; });
+        } else if (s[k] !== undefined) state.settings[k] = s[k];
+      });
+    }
+    if (d.settings && d.settings.sessionMin === undefined && +d.settings.sessionHours > 0) state.settings.sessionMin = Math.round(+d.settings.sessionHours * 60);
+    if (Array.isArray(d.invoices)) state.invoices = d.invoices;
+    if (d.lastBackup) state.lastBackup = d.lastBackup;
+  }
+  function save() {
+    memStore = clone(state);
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; } catch (e) { return false; }
+  }
+
+  /* ---------- toast ---------- */
+  var toastTimer;
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.classList.add('show');
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, 2600);
+  }
+
+  /* ---------- invoice numbering ---------- */
+  // Three ways to number invoices (Rates tab):
+  //   month: INV-2026-12-001, a fresh sequence each month (by the invoice date)
+  //   year:  INV-2026-0001, a fresh sequence each year
+  //   all:   INV-0001, one running number
+  // The sequence moves on every time an invoice is saved, and a number is never handed out twice.
+  var noTouched = false; // true once the user types their own number into the form
+  function padN(n, width) { var s = String(n); while (s.length < width) s = '0' + s; return s; }
+  function numberHead(mode, dateISO) {
+    var prefix = state.settings.invPrefix || '';
+    if (mode === 'month') return { key: dateISO.slice(0, 7), head: prefix + dateISO.slice(0, 7) + '-', width: 3 };
+    if (mode === 'year') return { key: dateISO.slice(0, 4), head: prefix + dateISO.slice(0, 4) + '-', width: 4 };
+    return null;
+  }
+  function maxSeq(head) {
+    var max = 0;
+    state.invoices.forEach(function (i) {
+      if (i.no && String(i.no).indexOf(head) === 0) { var rest = String(i.no).slice(head.length); if (/^\d+$/.test(rest)) max = Math.max(max, parseInt(rest, 10)); }
+    });
+    return max;
+  }
+  function nextNumber(dateISO) {
+    var st = state.settings, prefix = st.invPrefix || '';
+    var d = dateISO || ($('j-date') && $('j-date').value) || todayISO();
+    var used = {}; state.invoices.forEach(function (i) { used[i.no] = 1; });
+    var h = numberHead(st.numbering, d), n;
+    if (h) {
+      n = Math.max(+(st.counters || {})[h.key] || 0, maxSeq(h.head)) + 1;
+      while (used[h.head + padN(n, h.width)]) n++;
+      return h.head + padN(n, h.width);
+    }
+    n = Math.max(1, Math.floor(+st.nextNo || 1));
+    while (used[prefix + padN(n, 4)]) n++;
+    return prefix + padN(n, 4);
+  }
+  function bumpCounter(no, dateISO) {
+    var st = state.settings, prefix = st.invPrefix || '';
+    var m = /(\d+)$/.exec(no || '');
+    if (!m) return;
+    var seq = parseInt(m[1], 10), h = numberHead(st.numbering, dateISO || todayISO());
+    if (h) {
+      if (String(no).indexOf(h.head) !== 0) return;
+      if (!st.counters) st.counters = {};
+      if (seq > (+st.counters[h.key] || 0)) st.counters[h.key] = seq;
+    } else {
+      if (String(no).indexOf(prefix) !== 0) return;
+      if (seq + 1 > (+st.nextNo || 1)) st.nextNo = seq + 1;
+    }
+  }
+  function refreshNumber() { if (!noTouched) $('j-no').value = nextNumber(); }
+  function updateNumberingUI() {
+    $('f-nextno').hidden = state.settings.numbering !== 'all';
+    $('num-hint').textContent = 'Next invoice number: ' + nextNumber();
+  }
+
+  /* ---------- invoice rendering ---------- */
+  // Banking details as label/value rows. A saved invoice keeps the details it was made with.
+  function bankRows(inv) {
+    var b = inv.bank != null ? inv.bank : state.settings.bank, r = [];
+    if (!b) return r;
+    [['Account holder', b.holder], ['Bank', b.bank], ['Account type', b.type], ['Account number', b.acc], ['Branch code', b.branch]].forEach(function (x) {
+      if (String(x[1] || '').trim()) r.push([x[0], String(x[1]).trim()]);
+    });
+    if (r.length && b.useRef !== false && inv.no) r.push(['Payment reference', inv.no]);
+    if (String(b.other || '').trim()) r.push(['Other payment option', String(b.other).trim()]);
+    return r;
+  }
+
+  function sheetHTML(inv) {
+    var biz = inv.biz || state.settings.biz;
+    var notes = inv.notes != null ? inv.notes : state.settings.notes;
+    var logo = state.settings.logo;
+    var h = '<div class="sheet">' + (logo && logo.data ? '<div class="sheet-logo"><img alt="" src="' + logo.data + '"></div>' : '') +
+      '<div class="sheet-head"><div><h3>INVOICE</h3><div class="biz">' + esc(biz || 'Your Studio Name') +
+      '</div></div><div class="meta">' + esc(inv.no) + '<br>' + esc(fmtDate(inv.date)) + '</div></div>' +
+      '<div class="billto"><span class="k">Billed to</span>' + esc(inv.client || 'Artist or client name') + '</div>' +
+      '<div class="tbl-wrap"><table><thead><tr><th>Description</th><th class="n">Amount</th></tr></thead><tbody>';
+    inv.lines.forEach(function (l) {
+      if (l.head) { h += '<tr class="head"><td colspan="2">' + esc(l.d) + '</td></tr>'; return; }
+      h += '<tr><td>' + esc(l.d) + (l.sub ? '<span class="d">' + esc(l.sub) + '</span>' : '') + '</td><td class="n">' + FB.money(l.amt) + '</td></tr>';
+    });
+    h += '</tbody></table></div><div class="totals"><div><span>Subtotal</span><span>' + FB.money(inv.sub) + '</span></div>';
+    if (inv.vat) h += '<div><span>VAT 15%</span><span>' + FB.money(inv.vat) + '</span></div>';
+    h += '<div class="grand"><span>Total due</span><span>' + FB.money(inv.total) + '</span></div></div>';
+    var bank = bankRows(inv);
+    if (bank.length) {
+      h += '<div class="bank"><span class="k">Banking details</span><dl>' +
+        bank.map(function (r) { return '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>'; }).join('') + '</dl></div>';
+    }
+    h += '<div class="notes">' + esc(notes) + '</div></div>';
+    return h;
+  }
+
+  function taskSummary(c) {
+    var names = form.projects.filter(function (p) { return p.sessions.length; }).map(function (p, i) { return String(p.name || '').trim() || 'Project ' + (i + 1); });
+    var parts = [];
+    if (names.length) parts.push(names.slice(0, 2).join(', ') + (names.length > 2 ? ' +' + (names.length - 2) : ''));
+    if (c.sessions) parts.push(c.sessions + (c.sessions === 1 ? ' session' : ' sessions'));
+    if (c.beats) parts.push(c.beats + (c.beats === 1 ? ' beat' : ' beats'));
+    return parts.join(' · ');
+  }
+
+  function buildInvoice() {
+    var c = FB.compute(form, state.settings);
+    var date = $('j-date').value || todayISO();
+    var inv = {
+      id: null, no: $('j-no').value.trim() || nextNumber(date), date: date, client: $('j-client').value.trim(), task: taskSummary(c),
+      billedMin: c.studioMin, overtimeMin: c.overtimeMin, sessions: c.sessions, beats: c.beats, lines: c.lines,
+      sub: c.sub, vat: c.vat, total: c.total, paid: false,
+      biz: state.settings.biz, notes: state.settings.notes, bank: clone(state.settings.bank), src: clone(form)
+    };
+    return { inv: inv, c: c };
+  }
+  function currentInvoice() { return buildInvoice().inv; }
+
+  function renderPreview() {
+    var r = buildInvoice(), inv = r.inv, c = r.c;
+    $('preview').innerHTML = sheetHTML(inv);
+    $('t-amount').textContent = FB.money(inv.total);
+    var parts = [];
+    if (c.sessions) parts.push(c.sessions + (c.sessions === 1 ? ' session' : ' sessions'));
+    if (c.overtimeMin) parts.push(c.overtimeMin + ' min overtime');
+    if (c.beats) parts.push(c.beats + (c.beats === 1 ? ' beat' : ' beats'));
+    if (c.extras) parts.push(c.extras + (c.extras === 1 ? ' extra charge' : ' extra charges'));
+    $('t-cap').textContent = parts.length ? parts.join(' · ') : 'Add a studio project or a beat to start';
+    c.sessionInfo.forEach(function (si) {
+      var el = document.querySelector('#projects .proj[data-p="' + si.pi + '"] .sess[data-s="' + si.si + '"] .sess-calc');
+      if (el) el.textContent = si.text;
+    });
+  }
+
+  function plainText(inv) {
+    var o = ['INVOICE ' + inv.no, inv.biz || state.settings.biz || 'Your Studio Name', 'Date: ' + fmtDate(inv.date), 'Billed to: ' + (inv.client || 'Artist or client name'), ''];
+    inv.lines.forEach(function (l) {
+      if (l.head) { o.push(''); o.push(String(l.d).toUpperCase()); return; }
+      o.push(l.d + ' ... ' + FB.money(l.amt)); if (l.sub) o.push('   ' + l.sub);
+    });
+    o.push(''); o.push('Subtotal: ' + FB.money(inv.sub));
+    if (inv.vat) o.push('VAT 15%: ' + FB.money(inv.vat));
+    o.push('TOTAL DUE: ' + FB.money(inv.total));
+    var bank = bankRows(inv);
+    if (bank.length) { o.push(''); o.push('Banking details:'); bank.forEach(function (r) { o.push(r[0] + ': ' + r[1]); }); }
+    var n = (inv.notes != null ? inv.notes : state.settings.notes) || '';
+    if (n.trim()) { o.push(''); o.push(n.trim()); }
+    return o.join('\n');
+  }
+
+  /* ---------- actions on an invoice ---------- */
+  function copyText(inv) {
+    var text = plainText(inv);
+    function manual() { toast('Copy blocked by the browser. Use Share PDF instead.'); }
+    try { navigator.clipboard.writeText(text).then(function () { toast('Copied. Paste it into WhatsApp or email.'); }, manual); }
+    catch (e) { manual(); }
+  }
+
+  /* ---------- PDF: build a real file, then share it or download it ---------- */
+  function pdfFile(inv) {
+    var totals = [['Subtotal', FB.money(inv.sub)]];
+    if (inv.vat) totals.push(['VAT 15%', FB.money(inv.vat)]);
+    var bytes = FBPDF.build({
+      title: inv.no, biz: inv.biz || state.settings.biz, no: inv.no, dateText: fmtDate(inv.date), client: inv.client,
+      lines: inv.lines.map(function (l) { return l.head ? { head: true, d: l.d } : { d: l.d, sub: l.sub, amt: FB.money(l.amt) }; }),
+      totals: totals, grand: ['Total due', FB.money(inv.total)], bank: bankRows(inv), logo: logoForPdf(),
+      notes: inv.notes != null ? inv.notes : state.settings.notes
+    });
+    var name = (inv.no + (inv.client ? ' ' + inv.client : '')).replace(/[^A-Za-z0-9 _-]+/g, '').trim().replace(/\s+/g, '-') || 'invoice';
+    return { blob: new Blob([bytes], { type: 'application/pdf' }), name: name + '.pdf' };
+  }
+  function downloadInvoice(inv) {
+    try { var f = pdfFile(inv); downloadBlob(f.name, f.blob); toast('PDF saved: ' + f.name); }
+    catch (e) { toast('Could not make the PDF.'); }
+  }
+  function shareInvoice(inv) {
+    var f;
+    try { f = pdfFile(inv); } catch (e) { toast('Could not make the PDF.'); return; }
+    var file = null;
+    try { file = new File([f.blob], f.name, { type: 'application/pdf' }); } catch (e) { /* old browser */ }
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: 'Invoice ' + inv.no }).catch(function (err) {
+        if (!err || err.name !== 'AbortError') { downloadBlob(f.name, f.blob); toast('Sharing failed, so the PDF was saved to your phone instead.'); }
+      });
+    } else {
+      downloadBlob(f.name, f.blob);
+      toast('This browser cannot share files, so the PDF was saved instead.');
+    }
+  }
+
+  /* ---------- tabs ---------- */
+  function showTab(name) {
+    ['new', 'history', 'rates'].forEach(function (t) {
+      $('v-' + t).hidden = t !== name;
+    });
+    document.querySelectorAll('.tabs button').forEach(function (b) {
+      if (b.dataset.tab === name) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    if (name === 'history') renderHistory();
+    if (name === 'rates') { renderBackupNote(); updateNumberingUI(); }
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------- new invoice form ---------- */
+  function newSession(prevDate) { return { date: prevDate || todayISO(), start: '', end: '', minutes: '', booked: '', price: '' }; }
+
+  function sessHTML(s, si) {
+    var adj = String(s.minutes || '') !== '' || String(s.booked || '') !== '' || String(s.price || '') !== '';
+    return '<div class="sess" data-s="' + si + '"><div class="sess-top"><b>Session ' + (si + 1) + '</b>' +
+      '<button type="button" class="link danger" data-act="rm-session">Remove</button></div>' +
+      '<label class="fld"><span>Date</span><input type="date" data-f="date" value="' + esc(s.date) + '"></label>' +
+      '<div class="row2"><label class="fld"><span>Start time</span><input type="time" data-f="start" value="' + esc(s.start) + '"></label>' +
+      '<label class="fld"><span>End time</span><input type="time" data-f="end" value="' + esc(s.end) + '"></label></div>' +
+      '<details class="more"' + (adj ? ' open' : '') + '><summary>Adjust this session</summary>' +
+      '<div class="row2"><label class="fld"><span>Minutes used (if no times)</span><input type="number" data-f="minutes" min="0" step="5" inputmode="numeric" value="' + esc(s.minutes) + '"></label>' +
+      '<label class="fld"><span>Booked minutes</span><input type="number" data-f="booked" min="0" step="5" inputmode="numeric" placeholder="' + esc(state.settings.sessionMin) + '" value="' + esc(s.booked) + '"></label></div>' +
+      '<label class="fld"><span>Session price for this session (R)</span><input type="number" data-f="price" min="0" step="1" inputmode="decimal" placeholder="' + esc(state.settings.sessionPrice) + '" value="' + esc(s.price) + '"></label>' +
+      '</details><p class="sess-calc"></p></div>';
+  }
+  function renderForm() {
+    $('projects').innerHTML = form.projects.length ? form.projects.map(function (p, pi) {
+      return '<div class="proj" data-p="' + pi + '"><div class="proj-head">' +
+        '<input type="text" data-f="name" aria-label="Project name" placeholder="Project name, e.g. Summer EP" autocomplete="off" value="' + esc(p.name) + '">' +
+        '<button type="button" class="link danger" data-act="rm-project">Remove</button></div>' +
+        p.sessions.map(sessHTML).join('') +
+        '<button type="button" class="btn small add-sess" data-act="add-session">Add another session or day</button></div>';
+    }).join('') : '<p class="empty-note">No studio sessions yet.</p>';
+
+    $('beats').innerHTML = form.beats.length ? form.beats.map(function (b, bi) {
+      return '<div class="beat" data-b="' + bi + '"><label class="fld"><span>Beat name</span><input type="text" data-f="name" autocomplete="off" placeholder="e.g. Midnight Drive" value="' + esc(b.name) + '"></label>' +
+        '<div class="row2"><label class="fld"><span>Sale type</span><select data-f="type">' +
+        ['lease|Lease', 'exclusive|Exclusive', 'custom|Custom price'].map(function (o) { var p = o.split('|'); return '<option value="' + p[0] + '"' + (b.type === p[0] ? ' selected' : '') + '>' + p[1] + '</option>'; }).join('') +
+        '</select></label><label class="fld"><span>Price (R)</span><input type="number" data-f="price" min="0" step="1" inputmode="decimal" value="' + esc(b.price) + '"></label></div>' +
+        '<div class="row-end"><button type="button" class="link danger" data-act="rm-beat">Remove beat</button></div></div>';
+    }).join('') : '<p class="empty-note">No beats on this invoice.</p>';
+
+    $('extras').innerHTML = form.extras.length ? form.extras.map(function (x, xi) {
+      return '<div class="extra" data-x="' + xi + '"><label class="fld"><span>Description</span><input type="text" data-f="desc" autocomplete="off" placeholder="e.g. Mixing and mastering" value="' + esc(x.desc) + '"></label>' +
+        '<label class="fld"><span>Amount (R), minus for a discount</span><input type="number" data-f="amt" step="1" inputmode="decimal" value="' + esc(x.amt) + '"></label>' +
+        '<div class="row-end"><button type="button" class="link danger" data-act="rm-extra">Remove</button></div></div>';
+    }).join('') : '<p class="empty-note">No other charges.</p>';
+    renderPreview();
+  }
+
+  function onProjectsInput(e) {
+    var t = e.target, f = t.dataset.f; if (!f) return;
+    var pe = t.closest('.proj'); if (!pe) return;
+    var p = form.projects[+pe.dataset.p]; if (!p) return;
+    var se = t.closest('.sess');
+    if (se) { var s = p.sessions[+se.dataset.s]; if (s) s[f] = t.value; } else p[f] = t.value;
+    renderPreview();
+  }
+  function onProjectsClick(e) {
+    var b = e.target.closest('[data-act]'); if (!b) return;
+    var pe = b.closest('.proj'), p = pe ? form.projects[+pe.dataset.p] : null;
+    if (b.dataset.act === 'rm-project' && p) form.projects.splice(+pe.dataset.p, 1);
+    else if (b.dataset.act === 'add-session' && p) p.sessions.push(newSession(p.sessions.length ? p.sessions[p.sessions.length - 1].date : null));
+    else if (b.dataset.act === 'rm-session' && p) p.sessions.splice(+b.closest('.sess').dataset.s, 1);
+    else return;
+    renderForm();
+  }
+  function onBeatsInput(e) {
+    var t = e.target, f = t.dataset.f; if (!f) return;
+    var row = t.closest('.beat'), b = row ? form.beats[+row.dataset.b] : null; if (!b) return;
+    b[f] = t.value;
+    if (f === 'type' && t.value !== 'custom') { // picking a type fills in its price from the Rates tab
+      b.price = String(t.value === 'lease' ? state.settings.leasePrice : state.settings.exclusivePrice);
+      row.querySelector('[data-f="price"]').value = b.price;
+    }
+    renderPreview();
+  }
+  function onExtrasInput(e) {
+    var t = e.target, f = t.dataset.f; if (!f) return;
+    var row = t.closest('.extra'), x = row ? form.extras[+row.dataset.x] : null; if (!x) return;
+    x[f] = t.value; renderPreview();
+  }
+
+  function resetForm() {
+    form = { projects: [], beats: [], extras: [] };
+    $('j-client').value = '';
+    $('j-date').value = todayISO(); noTouched = false; $('j-no').value = nextNumber();
+    renderForm();
+  }
+  function fillClients() {
+    var seen = {}, html = '';
+    state.invoices.slice().reverse().forEach(function (i) {
+      if (i.client && !seen[i.client.toLowerCase()]) { seen[i.client.toLowerCase()] = 1; html += '<option value="' + esc(i.client) + '">'; }
+    });
+    $('clients').innerHTML = html;
+  }
+  function saveInvoice() {
+    var inv = currentInvoice();
+    if (!inv.client) { toast('Add the artist or client name first.'); $('j-client').focus(); return null; }
+    if (!inv.lines.length) { toast('Add a studio project or a beat first.'); return null; }
+    if (state.invoices.some(function (i) { return i.no === inv.no; })) { inv.no = nextNumber(inv.date); }
+    inv.id = 'i' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    state.invoices.push(inv);
+    bumpCounter(inv.no, inv.date);
+    $('r-nextno').value = state.settings.nextNo;
+    var ok = save();
+    toast(ok ? 'Saved ' + inv.no : 'Saved for now, but this browser is blocking storage.');
+    fillClients(); resetForm();
+    return inv;
+  }
+
+  /* ---------- rates form ---------- */
+  /* ---------- company logo: shrunk, flattened onto white and stored as a JPEG ---------- */
+  function renderLogoBox() {
+    var L = state.settings.logo, box = $('logo-box');
+    if (L && L.data) { box.innerHTML = '<img alt="Company logo" src="' + L.data + '">'; $('b-logo-rm').hidden = false; $('b-logo').textContent = 'Change logo'; }
+    else { box.textContent = 'No logo'; $('b-logo-rm').hidden = true; $('b-logo').textContent = 'Choose logo'; }
+  }
+  function processLogo(file) {
+    var url = URL.createObjectURL(file), img = new Image();
+    img.onload = function () {
+      URL.revokeObjectURL(url);
+      if (!img.width || !img.height) { toast('That image has no size. Try a PNG or JPG.'); return; }
+      var sc = Math.min(1, 480 / img.width, 240 / img.height);
+      var w = Math.max(1, Math.round(img.width * sc)), h = Math.max(1, Math.round(img.height * sc));
+      var c = document.createElement('canvas'); c.width = w; c.height = h;
+      var x = c.getContext('2d'); x.fillStyle = '#ffffff'; x.fillRect(0, 0, w, h); x.drawImage(img, 0, 0, w, h);
+      state.settings.logo = { data: c.toDataURL('image/jpeg', 0.9), w: w, h: h };
+      var ok = save(); renderLogoBox(); renderPreview();
+      toast(ok ? 'Logo saved.' : 'Logo added, but this browser is blocking storage.');
+    };
+    img.onerror = function () { URL.revokeObjectURL(url); toast('That file could not be read as an image. Try a PNG or JPG.'); };
+    img.src = url;
+  }
+  function logoForPdf() {
+    var L = state.settings.logo;
+    if (!L || !L.data) return null;
+    try {
+      var bin = atob(L.data.split(',')[1]), bytes = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return { bytes: bytes, w: L.w, h: L.h };
+    } catch (e) { return null; }
+  }
+
+  var BANK_FIELDS = { 'b-holder': 'holder', 'b-bank': 'bank', 'b-type': 'type', 'b-acc': 'acc', 'b-branch': 'branch', 'b-other': 'other' };
+  var RATE_FIELDS = { 'r-sessmin': 'sessionMin', 'r-sessprice': 'sessionPrice', 'r-otrate': 'otRate', 'r-otstep': 'otStep', 'r-lease': 'leasePrice', 'r-excl': 'exclusivePrice' };
+  function fillRates() {
+    var s = state.settings;
+    $('r-biz').value = s.biz; $('r-notes').value = s.notes; $('r-vat').checked = !!s.vat;
+    Object.keys(BANK_FIELDS).forEach(function (id) { $(id).value = s.bank[BANK_FIELDS[id]] || ''; });
+    $('b-useref').checked = s.bank.useRef !== false;
+    renderLogoBox();
+    $('r-prefix').value = s.invPrefix; $('r-nextno').value = s.nextNo; $('r-numbering').value = s.numbering;
+    updateNumberingUI();
+    Object.keys(RATE_FIELDS).forEach(function (id) { $(id).value = s[RATE_FIELDS[id]]; });
+    $('j-biz').value = s.biz;
+  }
+  function readRates() {
+    var s = state.settings;
+    s.biz = $('r-biz').value.trim(); s.notes = $('r-notes').value; s.vat = $('r-vat').checked;
+    Object.keys(BANK_FIELDS).forEach(function (id) { s.bank[BANK_FIELDS[id]] = $(id).value.trim(); });
+    s.bank.useRef = $('b-useref').checked;
+    s.invPrefix = $('r-prefix').value.trim();
+    s.numbering = $('r-numbering').value;
+    var nn = parseInt($('r-nextno').value, 10); if (isFinite(nn) && nn >= 1) s.nextNo = nn;
+    Object.keys(RATE_FIELDS).forEach(function (id) {
+      var v = parseFloat($(id).value); if (isFinite(v) && v >= 0) s[RATE_FIELDS[id]] = v;
+    });
+    $('j-biz').value = s.biz;
+    save(); refreshNumber(); updateNumberingUI(); renderPreview();
+  }
+  function readBizFromInvoiceTab() {
+    state.settings.biz = $('j-biz').value.trim();
+    $('r-biz').value = state.settings.biz;
+    save(); renderPreview();
+  }
+
+  /* ---------- history ---------- */
+  function setupPeriodPickers() {
+    var years = {}, nowY = new Date().getFullYear();
+    years[nowY] = 1;
+    state.invoices.forEach(function (i) { years[(i.date || '').slice(0, 4)] = 1; });
+    var ys = Object.keys(years).filter(Boolean).sort().reverse();
+    var cur = $('h-year').value || String(nowY);
+    $('h-year').innerHTML = ys.map(function (y) { return '<option>' + y + '</option>'; }).join('');
+    $('h-year').value = ys.indexOf(cur) > -1 ? cur : String(nowY);
+    if (!$('h-month').value) $('h-month').value = todayISO().slice(0, 7);
+  }
+  function inPeriod(i) {
+    var d = i.date || '';
+    if (period === 'month') return d.slice(0, 7) === $('h-month').value;
+    if (period === 'year') return d.slice(0, 4) === $('h-year').value;
+    return true;
+  }
+  function renderHistory() {
+    setupPeriodPickers();
+    $('h-month').hidden = period !== 'month';
+    $('h-year').hidden = period !== 'year';
+    document.querySelectorAll('.seg button').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.period === period)); });
+
+    var list = state.invoices.filter(inPeriod);
+    var q = $('h-search').value.trim().toLowerCase();
+    var shown = q ? list.filter(function (i) { return (i.client + ' ' + i.task + ' ' + i.no).toLowerCase().indexOf(q) > -1; }) : list;
+    shown = shown.slice().sort(function (a, b) { return (b.date + b.no).localeCompare(a.date + a.no); });
+
+    var sm = FB.summarize(list);
+    $('sum-total').textContent = FB.money(sm.total);
+    $('sum-paid').textContent = FB.money(sm.paid);
+    $('sum-out').textContent = FB.money(sm.outstanding);
+    $('sum-count').textContent = sm.count;
+    $('sum-hours').textContent = sm.count ? FB.dur(sm.minutes) + ' studio time' : '';
+
+    // breakdown for Year (by month) and All time (by year)
+    var bc = $('breakdown-card');
+    if (period === 'month' || !list.length) { bc.hidden = true; }
+    else {
+      var buckets = {}, order = [];
+      list.forEach(function (i) {
+        var k = period === 'year' ? (i.date || '').slice(0, 7) : (i.date || '').slice(0, 4);
+        if (!buckets[k]) { buckets[k] = 0; order.push(k); }
+        buckets[k] += i.total;
+      });
+      order.sort();
+      var max = Math.max.apply(null, order.map(function (k) { return buckets[k]; })) || 1;
+      $('breakdown-title').textContent = period === 'year' ? 'By month' : 'By year';
+      $('breakdown').innerHTML = order.map(function (k) {
+        var label = period === 'year' ? MONTHS[parseInt(k.slice(5), 10) - 1] : k;
+        return '<div class="bd-row"><span>' + label + '</span><span class="bd-bar"><i style="width:' + Math.max(2, buckets[k] / max * 100) + '%"></i></span><span class="bd-amt">' + FB.money(buckets[k]) + '</span></div>';
+      }).join('');
+      bc.hidden = false;
+    }
+
+    // List grouped under a heading for each month, newest first, with that month's count and total.
+    var groups = {};
+    shown.forEach(function (i) { var k = (i.date || '').slice(0, 7); (groups[k] = groups[k] || []).push(i); });
+    var html = '', lastKey = null;
+    shown.forEach(function (i) {
+      var k = (i.date || '').slice(0, 7);
+      if (k !== lastKey) {
+        lastKey = k;
+        var g = groups[k], tot = 0; g.forEach(function (x) { tot += x.total; });
+        var label = /^\d{4}-\d{2}$/.test(k) ? MONTHS_FULL[parseInt(k.slice(5), 10) - 1] + ' ' + k.slice(0, 4) : 'No date';
+        html += '<div class="grp"><span>' + esc(label) + '</span><span>' + g.length + (g.length === 1 ? ' invoice' : ' invoices') + ' · ' + FB.money(tot) + '</span></div>';
+      }
+      html += '<button type="button" class="inv-row" data-id="' + esc(i.id) + '"><div class="r1"><b>' + esc(i.client) + '</b><span class="amt">' + FB.money(i.total) + '</span></div>' +
+        '<div class="r2"><span>' + esc(i.no) + ' · ' + esc(fmtDate(i.date)) + ' · ' + esc(i.task || 'Invoice') + '</span><span class="pill ' + (i.paid ? 'paid' : 'unpaid') + '">' + (i.paid ? 'Paid' : 'Unpaid') + '</span></div></button>';
+    });
+    $('h-list').innerHTML = html;
+    $('h-empty').hidden = shown.length > 0;
+  }
+
+  function findInv(id) { for (var i = 0; i < state.invoices.length; i++) if (state.invoices[i].id === id) return state.invoices[i]; return null; }
+
+  function openDetail(id) {
+    var inv = findInv(id); if (!inv) return;
+    openId = id;
+    $('d-sheet').innerHTML = sheetHTML(inv);
+    $('d-meta').textContent = inv.paid ? 'Marked as paid.' : 'Not yet paid.';
+    $('d-paid').textContent = inv.paid ? 'Mark as unpaid' : 'Mark as paid';
+    var del = $('d-del'); del.textContent = 'Delete'; del.classList.remove('armed');
+    $('detail').hidden = false;
+    $('detail').scrollTop = 0;
+  }
+  function closeDetail() { $('detail').hidden = true; openId = null; renderHistory(); }
+
+  /* ---------- CSV and backup ---------- */
+  function csvCell(v) { v = String(v == null ? '' : v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+  function downloadBlob(name, blob) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a'); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+  }
+  function download(name, mime, text) { downloadBlob(name, new Blob([text], { type: mime })); }
+  function exportCSV() {
+    var list = state.invoices.filter(inPeriod).sort(function (a, b) { return a.date.localeCompare(b.date); });
+    if (!list.length) { toast('Nothing to export for this period.'); return; }
+    var rows = [['Invoice', 'Date', 'Artist or client', 'Details', 'Sessions', 'Studio hours', 'Overtime hours', 'Beats', 'Subtotal', 'VAT', 'Total', 'Paid']];
+    list.forEach(function (i) { rows.push([i.no, i.date, i.client, i.task, i.sessions || 0, FB.r2((i.billedMin || 0) / 60), FB.r2((i.overtimeMin || 0) / 60), i.beats || 0, i.sub, i.vat, i.total, i.paid ? 'Yes' : 'No']); });
+    download('035-records-' + period + '.csv', 'text/csv', rows.map(function (r) { return r.map(csvCell).join(','); }).join('\n'));
+  }
+  function backup() {
+    state.lastBackup = new Date().toISOString(); save();
+    download('035-records-backup-' + todayISO() + '.json', 'application/json', JSON.stringify({ app: 'studiobill', version: 1, settings: state.settings, invoices: state.invoices }, null, 2));
+    renderBackupNote(); toast('Backup downloaded.');
+  }
+  function restore(file) {
+    var r = new FileReader();
+    r.onload = function () {
+      try {
+        var d = JSON.parse(r.result);
+        if (!d || d.app !== 'studiobill' || !Array.isArray(d.invoices)) throw new Error('bad');
+        var have = {}; state.invoices.forEach(function (i) { have[i.id] = 1; });
+        var added = 0;
+        d.invoices.forEach(function (i) { if (i && i.id && !have[i.id]) { state.invoices.push(i); added++; } });
+        if (d.settings) merge({ settings: d.settings });
+        save(); fillRates(); fillClients(); renderPreview();
+        toast('Restored. ' + added + ' invoice' + (added === 1 ? '' : 's') + ' added.');
+      } catch (e) { toast('That file is not a backup from this app.'); }
+    };
+    r.readAsText(file);
+  }
+  function renderBackupNote() {
+    $('backup-note').textContent = state.lastBackup
+      ? 'Last backup: ' + fmtDate(state.lastBackup.slice(0, 10)) + '. ' + state.invoices.length + ' invoices saved.'
+      : 'No backup yet. ' + state.invoices.length + ' invoices saved.';
+  }
+
+  /* ---------- wire up ---------- */
+  function init() {
+    // Tab buttons first, so navigation still works even if something later fails.
+    document.querySelectorAll('.tabs button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        try { showTab(b.dataset.tab); } catch (e) { toast('Something went wrong opening that page.'); }
+      });
+    });
+    load();
+    fillRates(); fillClients();
+    $('j-date').value = todayISO(); $('j-no').value = nextNumber();
+    $('h-month').value = todayISO().slice(0, 7);
+
+    $('j-biz').addEventListener('input', readBizFromInvoiceTab);
+
+    ['j-client', 'j-date', 'j-no'].forEach(function (id) {
+      $(id).addEventListener('input', renderPreview);
+      $(id).addEventListener('change', renderPreview);
+    });
+    $('j-no').addEventListener('input', function () { noTouched = true; });
+    // The invoice date decides which month or year the number belongs to.
+    ['input', 'change'].forEach(function (ev) { $('j-date').addEventListener(ev, function () { refreshNumber(); renderPreview(); }); });
+
+    Object.keys(RATE_FIELDS).concat(Object.keys(BANK_FIELDS), ['b-useref', 'r-biz', 'r-notes', 'r-vat', 'r-prefix', 'r-nextno', 'r-numbering']).forEach(function (id) {
+      $(id).addEventListener('input', readRates); $(id).addEventListener('change', readRates);
+    });
+
+    ['input', 'change'].forEach(function (ev) {
+      $('projects').addEventListener(ev, onProjectsInput);
+      $('beats').addEventListener(ev, onBeatsInput);
+      $('extras').addEventListener(ev, onExtrasInput);
+    });
+    $('projects').addEventListener('click', onProjectsClick);
+    $('beats').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act="rm-beat"]'); if (!b) return;
+      form.beats.splice(+b.closest('.beat').dataset.b, 1); renderForm();
+    });
+    $('extras').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-act="rm-extra"]'); if (!b) return;
+      form.extras.splice(+b.closest('.extra').dataset.x, 1); renderForm();
+    });
+    $('b-addproj').addEventListener('click', function () {
+      form.projects.push({ name: '', sessions: [newSession(form.projects.length ? form.projects[form.projects.length - 1].sessions.slice(-1)[0].date : null)] });
+      renderForm();
+    });
+    $('b-addbeat').addEventListener('click', function () { form.beats.push({ name: '', type: 'lease', price: String(state.settings.leasePrice) }); renderForm(); });
+    $('b-addextra').addEventListener('click', function () { form.extras.push({ desc: '', amt: '' }); renderForm(); });
+
+    $('b-save').addEventListener('click', saveInvoice);
+    // Sharing or downloading saves the invoice first, so its number is never used twice.
+    $('b-share').addEventListener('click', function () { var i = saveInvoice(); if (i) shareInvoice(i); });
+    $('b-pdf').addEventListener('click', function () { var i = saveInvoice(); if (i) downloadInvoice(i); });
+    $('b-copy').addEventListener('click', function () { copyText(currentInvoice()); });
+
+    document.querySelectorAll('.seg button').forEach(function (b) { b.addEventListener('click', function () { period = b.dataset.period; renderHistory(); }); });
+    ['h-month', 'h-year'].forEach(function (id) { $(id).addEventListener('input', renderHistory); $(id).addEventListener('change', renderHistory); });
+    // Search redraws only while typing. A redraw on blur would swallow the first tap on a result.
+    $('h-search').addEventListener('input', renderHistory);
+    $('h-list').addEventListener('click', function (e) { var b = e.target.closest('.inv-row'); if (b) openDetail(b.dataset.id); });
+    $('b-csv').addEventListener('click', exportCSV);
+
+    $('d-close').addEventListener('click', closeDetail);
+    $('d-sharepdf').addEventListener('click', function () { var i = findInv(openId); if (i) shareInvoice(i); });
+    $('d-dlpdf').addEventListener('click', function () { var i = findInv(openId); if (i) downloadInvoice(i); });
+    $('d-copy').addEventListener('click', function () { var i = findInv(openId); if (i) copyText(i); });
+    $('d-paid').addEventListener('click', function () {
+      var i = findInv(openId); if (!i) return; i.paid = !i.paid; save(); openDetail(openId);
+      toast(i.paid ? 'Marked as paid.' : 'Marked as unpaid.');
+    });
+    $('d-del').addEventListener('click', function () {
+      var btn = $('d-del');
+      if (!btn.classList.contains('armed')) { btn.classList.add('armed'); btn.textContent = 'Tap again to delete'; setTimeout(function () { btn.classList.remove('armed'); btn.textContent = 'Delete'; }, 3500); return; }
+      state.invoices = state.invoices.filter(function (i) { return i.id !== openId; });
+      save(); fillClients(); closeDetail(); toast('Invoice deleted.');
+    });
+
+    $('b-backup').addEventListener('click', backup);
+    $('b-logo').addEventListener('click', function () { $('f-logo').click(); });
+    $('f-logo').addEventListener('change', function (e) { if (e.target.files[0]) processLogo(e.target.files[0]); e.target.value = ''; });
+    $('b-logo-rm').addEventListener('click', function () { state.settings.logo = null; save(); renderLogoBox(); renderPreview(); toast('Logo removed.'); });
+    $('b-restore').addEventListener('click', function () { $('f-restore').click(); });
+    $('f-restore').addEventListener('change', function (e) { if (e.target.files[0]) restore(e.target.files[0]); e.target.value = ''; });
+
+    renderForm();
+
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+  }
+  init();
+})();
+
+</script>
+</body>
+</html>
