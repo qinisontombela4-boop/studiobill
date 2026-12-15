@@ -1,1 +1,294 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>035 Records Billing</title>
+<meta name="description" content="Studio sessions, overtime, projects and beat sales. Works offline.">
+<meta name="theme-color" content="#3b2f8f">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="035 Bill">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
 
+<header class="appbar">
+  <h1>035 Records</h1>
+  <span class="appbar-sub" id="appbar-sub">Studio billing</span>
+</header>
+
+<main>
+
+  <!-- NEW INVOICE -->
+  <section id="v-new" class="view">
+    <div class="layout">
+      <div class="col">
+        <div class="total-card" aria-live="polite">
+          <span class="total-label">Total due</span>
+          <span class="total-amount" id="t-amount">R 0.00</span>
+          <span class="total-cap" id="t-cap">Add a studio project or a beat to start</span>
+        </div>
+
+        <div class="card">
+          <h2>Invoice</h2>
+          <div class="field">
+            <label for="j-biz">Your company name (printed on the invoice)</label>
+            <input type="text" id="j-biz" autocomplete="off" placeholder="Your studio or label name">
+          </div>
+          <div class="field">
+            <label for="j-client">Artist or client billed</label>
+            <input type="text" id="j-client" list="clients" autocomplete="off" placeholder="Artist or client name">
+            <datalist id="clients"></datalist>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="j-date">Invoice date</label>
+              <input type="date" id="j-date">
+            </div>
+            <div class="field">
+              <label for="j-no">Invoice number</label>
+              <input type="text" id="j-no" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Studio sessions</h2>
+          <div id="projects"></div>
+          <button type="button" class="btn" id="b-addproj">Add studio project</button>
+          <p class="hint">A project can have many sessions on different days. Time past the booked session length is charged as overtime. For a beat-only sale, skip this section.</p>
+        </div>
+
+        <div class="card">
+          <h2>Beats</h2>
+          <div id="beats"></div>
+          <button type="button" class="btn" id="b-addbeat">Add a beat</button>
+          <p class="hint">Choosing Lease or Exclusive fills in the price from your Rates tab. You can change the price for one beat.</p>
+        </div>
+
+        <div class="card">
+          <h2>Other charges or discounts</h2>
+          <div id="extras"></div>
+          <button type="button" class="btn" id="b-addextra">Add a charge or discount</button>
+          <p class="hint">Mixing, mastering, engineer fees and so on. Use a minus sign for a discount, for example -100.</p>
+        </div>
+      </div>
+
+      <div class="col">
+        <div id="preview"></div>
+        <div class="actions">
+          <button type="button" class="btn primary" id="b-share">Save and share PDF</button>
+          <button type="button" class="btn" id="b-pdf">Save and download PDF</button>
+          <button type="button" class="btn" id="b-save">Save only</button>
+          <button type="button" class="btn" id="b-copy">Copy text</button>
+        </div>
+        <p class="hint">Sharing or downloading saves the invoice to History first. Share PDF opens your phone's share menu, so you can send the PDF on WhatsApp, email and other apps. The next invoice number is filled in for you.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HISTORY -->
+  <section id="v-history" class="view" hidden>
+    <div class="card">
+      <div class="seg" role="group" aria-label="Period">
+        <button type="button" data-period="month" aria-pressed="true">Month</button>
+        <button type="button" data-period="year" aria-pressed="false">Year</button>
+        <button type="button" data-period="all" aria-pressed="false">All time</button>
+      </div>
+      <div class="period-pick">
+        <input type="month" id="h-month" aria-label="Month">
+        <select id="h-year" aria-label="Year" hidden></select>
+      </div>
+      <div class="sum-grid">
+        <div class="sum"><span class="k">Invoiced</span><span class="v" id="sum-total">R 0.00</span></div>
+        <div class="sum"><span class="k">Paid</span><span class="v" id="sum-paid">R 0.00</span></div>
+        <div class="sum"><span class="k">Outstanding</span><span class="v warn" id="sum-out">R 0.00</span></div>
+        <div class="sum"><span class="k">Invoices</span><span class="v" id="sum-count">0</span><span class="k" id="sum-hours"></span></div>
+      </div>
+    </div>
+
+    <div class="card" id="breakdown-card" hidden>
+      <h2 id="breakdown-title">By month</h2>
+      <div id="breakdown"></div>
+    </div>
+
+    <div class="card">
+      <div class="list-head">
+        <h2>Invoices</h2>
+        <button type="button" class="btn small" id="b-csv">Export CSV</button>
+      </div>
+      <div class="field">
+        <label for="h-search" class="sr">Search</label>
+        <input type="search" id="h-search" placeholder="Search artist, project or invoice number" autocomplete="off">
+      </div>
+      <div id="h-list"></div>
+      <p class="empty" id="h-empty" hidden>No invoices in this period yet. Save one from the Invoice tab.</p>
+    </div>
+  </section>
+
+  <!-- RATES -->
+  <section id="v-rates" class="view" hidden>
+    <div class="layout">
+      <div class="col">
+        <div class="card">
+          <h2>Your business</h2>
+          <div class="field">
+            <label for="r-biz">Business name</label>
+            <input type="text" id="r-biz" placeholder="Shown at the top of every invoice" autocomplete="off">
+          </div>
+          <div class="field">
+            <span class="lbl">Company logo</span>
+            <div class="logo-row">
+              <div class="logo-box" id="logo-box">No logo</div>
+              <div class="logo-btns">
+                <button type="button" class="btn small" id="b-logo">Choose logo</button>
+                <button type="button" class="btn small danger" id="b-logo-rm" hidden>Remove</button>
+              </div>
+            </div>
+            <input type="file" id="f-logo" accept="image/*" hidden>
+            <span class="hint">PNG or JPG. It is shrunk to fit and printed at the top of every invoice and PDF.</span>
+          </div>
+          <div class="field">
+            <label for="r-numbering">Invoice numbering</label>
+            <select id="r-numbering">
+              <option value="month">Restart every month (INV-2026-01-001)</option>
+              <option value="year">Restart every year (INV-2026-0001)</option>
+              <option value="all">One running number (INV-0001)</option>
+            </select>
+            <span class="hint" id="num-hint"></span>
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="r-prefix">Invoice number prefix</label>
+              <input type="text" id="r-prefix" autocomplete="off" placeholder="INV-">
+            </div>
+            <div class="field" id="f-nextno">
+              <label for="r-nextno">Next running number</label>
+              <input type="number" id="r-nextno" min="1" step="1" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <label for="r-notes">Notes and terms (printed at the bottom)</label>
+            <textarea id="r-notes" placeholder="e.g. Payment due within 7 days. Thank you for your business."></textarea>
+          </div>
+          <label class="check"><input type="checkbox" id="r-vat"> Add VAT (15%), only if you are VAT registered</label>
+        </div>
+        <div class="card">
+          <h2>Banking details</h2>
+          <p class="hint top">Printed on every invoice and PDF in a separate "Banking details" block. Leave a box empty to leave it out.</p>
+          <div class="field">
+            <label for="b-holder">Account holder</label>
+            <input type="text" id="b-holder" autocomplete="off" placeholder="Name on the account">
+          </div>
+          <div class="field">
+            <label for="b-bank">Bank</label>
+            <input type="text" id="b-bank" autocomplete="off" placeholder="e.g. FNB, Standard Bank, Capitec">
+          </div>
+          <div class="row2">
+            <div class="field">
+              <label for="b-acc">Account number</label>
+              <input type="text" id="b-acc" autocomplete="off" inputmode="numeric">
+            </div>
+            <div class="field">
+              <label for="b-branch">Branch code</label>
+              <input type="text" id="b-branch" autocomplete="off" inputmode="numeric">
+            </div>
+          </div>
+          <div class="field">
+            <label for="b-type">Account type</label>
+            <select id="b-type">
+              <option value="">Not shown</option>
+              <option>Cheque / Current</option>
+              <option>Savings</option>
+              <option>Business</option>
+              <option>Transmission</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="b-other">Other payment option (optional)</label>
+            <input type="text" id="b-other" autocomplete="off" placeholder="e.g. eWallet or CashSend number">
+          </div>
+          <label class="check"><input type="checkbox" id="b-useref"> Show the invoice number as the payment reference</label>
+        </div>
+        <div class="card">
+          <h2>Studio rates</h2>
+          <div class="row2">
+            <div class="field"><label for="r-sesshours">Normal session length (hours)</label><input type="number" id="r-sesshours" min="0" step="0.25" inputmode="decimal"></div>
+            <div class="field"><label for="r-sessprice">Session price (R)</label><input type="number" id="r-sessprice" min="0" step="1" inputmode="decimal"></div>
+          </div>
+          <div class="row2">
+            <div class="field"><label for="r-otrate">Overtime rate (R per hour)</label><input type="number" id="r-otrate" min="0" step="1" inputmode="decimal"></div>
+            <div class="field"><label for="r-otstep">Overtime rounded up to (minutes)</label><input type="number" id="r-otstep" min="1" step="1" inputmode="numeric"></div>
+          </div>
+          <p class="hint top">Overtime starts only after the booked session length is used up. For example, a 3 hour session where the artist stays 5 hours is one session plus 2 hours of overtime.</p>
+          <span class="lbl">Beat prices (R)</span>
+          <div class="row2">
+            <div class="field"><label for="r-lease">Lease</label><input type="number" id="r-lease" min="0" step="1" inputmode="decimal"></div>
+            <div class="field"><label for="r-excl">Exclusive</label><input type="number" id="r-excl" min="0" step="1" inputmode="decimal"></div>
+          </div>
+        </div>
+      </div>
+      <div class="col">
+        <div class="card">
+          <h2>Backup</h2>
+          <p class="hint top">Your invoices live only on this phone. Clearing browser data or changing phones erases them, so save a backup file now and then.</p>
+          <div class="actions tight">
+            <button type="button" class="btn" id="b-backup">Download backup</button>
+            <button type="button" class="btn" id="b-restore">Restore from backup</button>
+            <input type="file" id="f-restore" accept="application/json,.json" hidden>
+          </div>
+          <p class="hint" id="backup-note"></p>
+        </div>
+        <div class="card">
+          <h2>Install on your phone</h2>
+          <p class="hint top"><b>Android (Chrome):</b> menu (three dots), then "Install app" or "Add to Home screen".</p>
+          <p class="hint"><b>iPhone (Safari):</b> Share button, then "Add to Home Screen".</p>
+          <p class="hint">After installing it opens full-screen and works without a signal.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<nav class="tabs" aria-label="Main">
+  <button type="button" data-tab="new" aria-current="page">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M12 11v6M9 14h6"/></svg>
+    <span>Invoice</span>
+  </button>
+  <button type="button" data-tab="history">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    <span>History</span>
+  </button>
+  <button type="button" data-tab="rates">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg>
+    <span>Rates</span>
+  </button>
+</nav>
+
+<!-- Saved invoice detail -->
+<div class="overlay" id="detail" hidden role="dialog" aria-modal="true" aria-label="Invoice">
+  <div class="overlay-inner">
+    <div id="d-sheet"></div>
+    <p class="hint" id="d-meta"></p>
+    <div class="actions">
+      <button type="button" class="btn primary" id="d-sharepdf">Share PDF</button>
+      <button type="button" class="btn" id="d-dlpdf">Download PDF</button>
+      <button type="button" class="btn" id="d-copy">Copy text</button>
+      <button type="button" class="btn" id="d-paid">Mark as paid</button>
+      <button type="button" class="btn danger" id="d-del">Delete</button>
+      <button type="button" class="btn" id="d-close">Close</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="calc.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
