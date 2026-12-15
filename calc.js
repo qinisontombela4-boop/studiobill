@@ -19,6 +19,8 @@
     return h + ' h' + (r ? ' ' + r + ' min' : '');
   }
 
+  function mins(m) { return Math.round(m) + ' min'; }
+
   function fmtD(iso) {
     var p = String(iso || '').split('-');
     if (p.length !== 3) return '';
@@ -30,19 +32,19 @@
     return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
   }
 
-  /* Minutes the artist used: start and end times (past midnight is fine), else the hours typed in. */
+  /* Minutes the artist used: start and end times (past midnight is fine), else the minutes typed in. */
   function sessionMinutes(se) {
     var a = parseT(se.start), b = parseT(se.end);
     if (a != null && b != null) {
       var d = (b - a + 1440) % 1440;
       if (d > 0) return d;
     }
-    var h = parseFloat(se.hours);
-    return h > 0 ? Math.round(h * 60) : 0;
+    var m = parseFloat(se.minutes);
+    return m > 0 ? Math.round(m) : 0;
   }
 
-  /* form: {projects:[{name, sessions:[{date,start,end,hours,booked,price}]}], beats:[{name,type,price}], extras:[{desc,amt}]}
-     s:    {sessionHours, sessionPrice, otRate, otStep, vat} */
+  /* form: {projects:[{name, sessions:[{date,start,end,minutes,booked,price}]}], beats:[{name,type,price}], extras:[{desc,amt}]}
+     s:    {sessionMin, sessionPrice, otRate, otStep, vat}   (session length and overtime step are in minutes) */
   function compute(form, s) {
     var lines = [], sessionInfo = [];
     var sub = 0, studioMin = 0, otMin = 0, nSess = 0, nBeats = 0, nExtras = 0;
@@ -55,15 +57,14 @@
       sessions.forEach(function (se, si) {
         nSess++;
         var used = sessionMinutes(se);
-        var bookedH = parseFloat(se.booked); if (!(bookedH > 0)) bookedH = +s.sessionHours || 0;
-        var booked = Math.round(bookedH * 60);
+        var booked = Math.round(parseFloat(se.booked)); if (!(booked > 0)) booked = Math.round(+s.sessionMin || 0);
         var po = String(se.price == null ? '' : se.price).trim();
         var price = r2(po !== '' && isFinite(+po) ? Math.max(0, +po) : (+s.sessionPrice || 0));
         studioMin += used || booked; // no time entered counts as the booked session
 
         var when = fmtD(se.date);
         var times = se.start && se.end ? se.start + '-' + se.end : '';
-        var detail = used ? dur(used) + ' used, ' + dur(booked) + ' booked' : dur(booked) + ' booked session';
+        var detail = used ? mins(used) + ' used, ' + mins(booked) + ' booked' : mins(booked) + ' booked session';
         lines.push({ d: 'Session ' + (si + 1), sub: [[when, times].filter(Boolean).join(', '), detail].filter(Boolean).join('. '), amt: price });
         sub = r2(sub + price);
 
@@ -72,13 +73,13 @@
           billedOver = Math.ceil(over / step) * step;
           otAmt = r2(billedOver / 60 * otRate);
           otMin += billedOver;
-          lines.push({ d: 'Overtime', sub: dur(billedOver) + ' billed (' + dur(over) + ' over the session) at ' + money(otRate) + '/hour', amt: otAmt });
+          lines.push({ d: 'Overtime', sub: mins(billedOver) + ' billed (' + mins(over) + ' over the session) at ' + money(otRate) + '/hour', amt: otAmt });
           sub = r2(sub + otAmt);
         }
         sessionInfo.push({
           pi: pi, si: si, used: used, booked: booked, over: over, billedOver: billedOver, price: price, otAmt: otAmt,
-          text: (used ? dur(used) + ' used' : 'No time entered') + ' · ' + dur(booked) + ' booked' +
-                (billedOver ? ' · ' + dur(billedOver) + ' overtime' : '') + ' = ' + money(r2(price + otAmt))
+          text: (used ? mins(used) + ' used' : 'No time entered') + ' · ' + mins(booked) + ' booked' +
+                (billedOver ? ' · ' + mins(billedOver) + ' overtime' : '') + ' = ' + money(r2(price + otAmt))
         });
       });
     });
@@ -119,7 +120,7 @@
     return o;
   }
 
-  var api = { compute: compute, summarize: summarize, money: money, dur: dur, r2: r2, fmtD: fmtD, sessionMinutes: sessionMinutes, BEAT_TYPES: BEAT_TYPES };
+  var api = { mins: mins, compute: compute, summarize: summarize, money: money, dur: dur, r2: r2, fmtD: fmtD, sessionMinutes: sessionMinutes, BEAT_TYPES: BEAT_TYPES };
   root.FB = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
