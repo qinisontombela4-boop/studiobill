@@ -9,7 +9,7 @@
   var DEFAULTS = {
     biz: '035 Records', notes: '', vat: false, invPrefix: 'INV-', nextNo: 1, numbering: 'month', counters: {}, logo: null,
     bank: { holder: '', bank: '', type: '', acc: '', branch: '', other: '', useRef: true },
-    sessionHours: 3, sessionPrice: 750, otRate: 300, otStep: 15, leasePrice: 300, exclusivePrice: 1500
+    sessionMin: 180, sessionPrice: 750, otRate: 300, otStep: 15, leasePrice: 300, exclusivePrice: 1500
   };
 
   var state = { settings: clone(DEFAULTS), invoices: [], lastBackup: null };
@@ -45,6 +45,7 @@
         } else if (s[k] !== undefined) state.settings[k] = s[k];
       });
     }
+    if (d.settings && d.settings.sessionMin === undefined && +d.settings.sessionHours > 0) state.settings.sessionMin = Math.round(+d.settings.sessionHours * 60);
     if (Array.isArray(d.invoices)) state.invoices = d.invoices;
     if (d.lastBackup) state.lastBackup = d.lastBackup;
   }
@@ -181,7 +182,7 @@
     $('t-amount').textContent = FB.money(inv.total);
     var parts = [];
     if (c.sessions) parts.push(c.sessions + (c.sessions === 1 ? ' session' : ' sessions'));
-    if (c.overtimeMin) parts.push(FB.dur(c.overtimeMin) + ' overtime');
+    if (c.overtimeMin) parts.push(c.overtimeMin + ' min overtime');
     if (c.beats) parts.push(c.beats + (c.beats === 1 ? ' beat' : ' beats'));
     if (c.extras) parts.push(c.extras + (c.extras === 1 ? ' extra charge' : ' extra charges'));
     $('t-cap').textContent = parts.length ? parts.join(' · ') : 'Add a studio project or a beat to start';
@@ -261,18 +262,18 @@
   }
 
   /* ---------- new invoice form ---------- */
-  function newSession(prevDate) { return { date: prevDate || todayISO(), start: '', end: '', hours: '', booked: '', price: '' }; }
+  function newSession(prevDate) { return { date: prevDate || todayISO(), start: '', end: '', minutes: '', booked: '', price: '' }; }
 
   function sessHTML(s, si) {
-    var adj = String(s.hours || '') !== '' || String(s.booked || '') !== '' || String(s.price || '') !== '';
+    var adj = String(s.minutes || '') !== '' || String(s.booked || '') !== '' || String(s.price || '') !== '';
     return '<div class="sess" data-s="' + si + '"><div class="sess-top"><b>Session ' + (si + 1) + '</b>' +
       '<button type="button" class="link danger" data-act="rm-session">Remove</button></div>' +
       '<label class="fld"><span>Date</span><input type="date" data-f="date" value="' + esc(s.date) + '"></label>' +
       '<div class="row2"><label class="fld"><span>Start time</span><input type="time" data-f="start" value="' + esc(s.start) + '"></label>' +
       '<label class="fld"><span>End time</span><input type="time" data-f="end" value="' + esc(s.end) + '"></label></div>' +
       '<details class="more"' + (adj ? ' open' : '') + '><summary>Adjust this session</summary>' +
-      '<div class="row2"><label class="fld"><span>Hours used (if no times)</span><input type="number" data-f="hours" min="0" step="0.25" inputmode="decimal" value="' + esc(s.hours) + '"></label>' +
-      '<label class="fld"><span>Booked hours</span><input type="number" data-f="booked" min="0" step="0.25" inputmode="decimal" placeholder="' + esc(state.settings.sessionHours) + '" value="' + esc(s.booked) + '"></label></div>' +
+      '<div class="row2"><label class="fld"><span>Minutes used (if no times)</span><input type="number" data-f="minutes" min="0" step="5" inputmode="numeric" value="' + esc(s.minutes) + '"></label>' +
+      '<label class="fld"><span>Booked minutes</span><input type="number" data-f="booked" min="0" step="5" inputmode="numeric" placeholder="' + esc(state.settings.sessionMin) + '" value="' + esc(s.booked) + '"></label></div>' +
       '<label class="fld"><span>Session price for this session (R)</span><input type="number" data-f="price" min="0" step="1" inputmode="decimal" placeholder="' + esc(state.settings.sessionPrice) + '" value="' + esc(s.price) + '"></label>' +
       '</details><p class="sess-calc"></p></div>';
   }
@@ -396,7 +397,7 @@
   }
 
   var BANK_FIELDS = { 'b-holder': 'holder', 'b-bank': 'bank', 'b-type': 'type', 'b-acc': 'acc', 'b-branch': 'branch', 'b-other': 'other' };
-  var RATE_FIELDS = { 'r-sesshours': 'sessionHours', 'r-sessprice': 'sessionPrice', 'r-otrate': 'otRate', 'r-otstep': 'otStep', 'r-lease': 'leasePrice', 'r-excl': 'exclusivePrice' };
+  var RATE_FIELDS = { 'r-sessmin': 'sessionMin', 'r-sessprice': 'sessionPrice', 'r-otrate': 'otRate', 'r-otstep': 'otStep', 'r-lease': 'leasePrice', 'r-excl': 'exclusivePrice' };
   function fillRates() {
     var s = state.settings;
     $('r-biz').value = s.biz; $('r-notes').value = s.notes; $('r-vat').checked = !!s.vat;
