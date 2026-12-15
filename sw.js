@@ -1,5 +1,5 @@
 /* 035 Records Billing service worker: caches the app so it opens offline. Bump CACHE when files change. */
-var CACHE = 'studiobill-v1';
+var CACHE = 'studiobill-v2';
 var FILES = ['./', 'index.html', 'app.css', 'app.js', 'calc.js', 'pdf.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', function (e) {
